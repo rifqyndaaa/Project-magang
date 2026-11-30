@@ -11,6 +11,7 @@ import RegionFilesPanel from './RegionFilesPanel';
  * Menampilkan data rekonsiliasi Jabatan Fungsional (JF) & status DPC serta SK resmi.
  */
 export default function AdminWilayah() {
+  const [activeTab, setActiveTab] = useState('rekap'); // 'rekap' | 'struktur' | 'berkas'
   const [dbCounts, setDbCounts] = useState({});
   const totalDpc = REKAPITULASI_JF_RIAU.filter(r => r.isAvailable).length;
 
@@ -31,6 +32,11 @@ export default function AdminWilayah() {
     [dbCounts]
   );
 
+  const totalDbMembers = useMemo(
+    () => Object.values(dbCounts).reduce((sum, n) => sum + (Number(n) || 0), 0),
+    [dbCounts]
+  );
+
   const totalRatioByLetter = totalJf > 0
     ? `${((TOTAL_JF_RIAU.totalMembersByLetter / totalJf) * 100).toFixed(1)}%`
     : TOTAL_JF_RIAU.percentageByLetter;
@@ -43,7 +49,7 @@ export default function AdminWilayah() {
           <h1 className="adx-page-head__title">Wilayah &amp; Keanggotaan JF</h1>
           <p className="adx-page-head__desc">
             Sepuluh kabupaten, dua kota, dan unit kerja Pemerintah Provinsi Riau.
-            Rekapitulasi resmi personel Jabatan Fungsional (JF PBJ) dan status konsolidasi kepengurusan DPC IFPI.
+            Pilih bagian di bawah untuk melihat rekapitulasi, mengelola personel, atau mengunggah berkas SK wilayah.
           </p>
         </div>
         <div className="adx-page-head__actions">
@@ -54,8 +60,54 @@ export default function AdminWilayah() {
         </div>
       </header>
 
-      {/* KPI Ribbon Personel & Keanggotaan */}
-      <section className="adx-kpis" style={{ marginBottom: '1.5rem' }}>
+      {/* Pemisah Bagian Kerja Wilayah */}
+      <div className="adx-subtabs" role="tablist" aria-label="Bagian Pengelolaan Wilayah">
+        <button
+          type="button"
+          role="tab"
+          aria-selected={activeTab === 'rekap'}
+          className={`adx-subtab ${activeTab === 'rekap' ? 'is-active' : ''}`}
+          onClick={() => setActiveTab('rekap')}
+        >
+          <Icon name="bar-chart-2" size={15} color="currentColor" />
+          <span>Rekapitulasi Wilayah</span>
+          <span className="adx-subtab__badge">{REKAPITULASI_JF_RIAU.length}</span>
+        </button>
+
+        <button
+          type="button"
+          role="tab"
+          aria-selected={activeTab === 'struktur'}
+          className={`adx-subtab ${activeTab === 'struktur' ? 'is-active' : ''}`}
+          onClick={() => setActiveTab('struktur')}
+        >
+          <Icon name="users" size={15} color="currentColor" />
+          <span>Personel &amp; Kepengurusan</span>
+          {totalDbMembers > 0 && <span className="adx-subtab__badge">{totalDbMembers}</span>}
+        </button>
+
+        <button
+          type="button"
+          role="tab"
+          aria-selected={activeTab === 'berkas'}
+          className={`adx-subtab ${activeTab === 'berkas' ? 'is-active' : ''}`}
+          onClick={() => setActiveTab('berkas')}
+        >
+          <Icon name="file-text" size={15} color="currentColor" />
+          <span>Berkas &amp; SK Resmi</span>
+        </button>
+      </div>
+
+      {activeTab === 'rekap' && (
+        <>
+          <div className="adx-section-intro">
+            <span>
+              <strong>Ringkasan Rekonsiliasi:</strong> Total JF dihitung otomatis dari database Supabase (dengan cadangan 36 JF Pemprov Riau).
+            </span>
+          </div>
+
+          {/* KPI Ribbon Personel & Keanggotaan */}
+          <section className="adx-kpis" style={{ marginBottom: '1.5rem' }}>
         <div className="adx-kpi adx-kpi--total">
           <span className="adx-kpi__label">Total Personel JF PBJ</span>
           <span className="adx-kpi__value">{totalJf}</span>
@@ -167,12 +219,30 @@ export default function AdminWilayah() {
           </table>
         </div>
       </section>
+        </>
+      )}
 
-      {/* Kelola Personel & Kepengurusan (Supabase) */}
-      <RegionStructurePanel />
+      {activeTab === 'struktur' && (
+        <>
+          <div className="adx-section-intro">
+            <span>
+              <strong>Pengelolaan Personel &amp; Pengurus:</strong> Tambah, ubah, atau hapus daftar anggota JF PBJ dan struktur pengurus cabang tiap wilayah.
+            </span>
+          </div>
+          <RegionStructurePanel />
+        </>
+      )}
 
-      {/* Kelola Berkas & SK Wilayah (Supabase) */}
-      <RegionFilesPanel />
+      {activeTab === 'berkas' && (
+        <>
+          <div className="adx-section-intro">
+            <span>
+              <strong>Arsip Dokumen Wilayah:</strong> Unggah SK Kepengurusan, Surat Edaran, dan peraturan resmi untuk ditampilkan pada halaman detail wilayah.
+            </span>
+          </div>
+          <RegionFilesPanel />
+        </>
+      )}
     </div>
   );
 }

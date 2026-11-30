@@ -8,7 +8,7 @@ import Icon from '../components/Icon';
  */
 const NAV_GROUPS = [
   {
-    label: 'Pengelolaan Layanan',
+    label: 'Layanan Publik',
     items: [
       { to: '/admin', label: 'Panel Kendali', icon: 'shield', end: true },
       { to: '/admin/pengajuan', label: 'Data Pengajuan', icon: 'file-check', countKey: 'total' },
@@ -16,7 +16,7 @@ const NAV_GROUPS = [
     ]
   },
   {
-    label: 'Data Organisasi',
+    label: 'Organisasi & Wilayah',
     items: [
       { to: '/admin/organisasi', label: 'Struktur Organisasi', icon: 'users' },
       { to: '/admin/wilayah', label: 'Wilayah & Personel', icon: 'map-pin' },
@@ -24,15 +24,16 @@ const NAV_GROUPS = [
     ]
   },
   {
-    label: 'Etalase',
+    label: 'Publikasi & Etalase',
     items: [
-      { to: '/admin/merchandise', label: 'Merchandise', icon: 'shopping-bag' }
+      { to: '/admin/pengaturan?tab=artikel', label: 'Artikel & Informasi', icon: 'file-text' },
+      { to: '/admin/merchandise', label: 'Merchandise & Produk', icon: 'shopping-bag' }
     ]
   },
   {
     label: 'Sistem',
     items: [
-      { to: '/admin/pengaturan', label: 'Pengaturan', icon: 'lock' }
+      { to: '/admin/pengaturan?tab=sistem', label: 'Pengaturan & Ekspor', icon: 'lock' }
     ]
   }
 ];
@@ -157,13 +158,20 @@ export default function AdminLayout() {
               <div className="adx-sidebar__group" key={group.label}>
                 <span className="adx-sidebar__label">{group.label}</span>
                 <nav className="adx-nav">
-                  {group.items.map((item) => (
+                  {group.items.map((item) => {
+                    const hasQuery = item.to.includes('?');
+                    return (
                     <NavLink
                       key={item.to}
                       to={item.to}
                       end={item.end}
                       onClick={() => setMobileMenuOpen(false)}
-                      className={({ isActive }) => `adx-nav__item${isActive ? ' is-active' : ''}`}
+                      className={({ isActive }) => {
+                        const active = hasQuery
+                          ? `${location.pathname}${location.search || '?tab=sistem'}` === item.to
+                          : isActive;
+                        return `adx-nav__item${active ? ' is-active' : ''}`;
+                      }}
                     >
                       <Icon name={item.icon} size={15} color="currentColor" />
                       <span className="adx-nav__text">{item.label}</span>
@@ -178,7 +186,8 @@ export default function AdminLayout() {
                         </span>
                       )}
                     </NavLink>
-                  ))}
+                    );
+                  })}
                 </nav>
               </div>
             ))}

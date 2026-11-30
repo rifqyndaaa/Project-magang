@@ -2180,3 +2180,93 @@
     min-height: 28vh;
   }
 }
+
+/* ============================================================================
+   PEMISAHAN RUANG KERJA (SUB-TABS) & SEKAT GRUP SIDEBAR
+   Gaya editorial instansi pemerintah: tegas, bersih, tanpa efek berlebihan.
+   ========================================================================== */
+
+.adx-sidebar__group + .adx-sidebar__group {
+  margin-top: 1.1rem;
+  padding-top: 1rem;
+  border-top: 1px solid #E2E8F0;
+}
+
+.adx-subtabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  padding: 0.35rem;
+  margin-bottom: 1.35rem;
+  background-color: #EEF2F6;
+  border: 1px solid #DCE3EC;
+  border-radius: var(--adx-radius-lg);
+}
+
+.adx-subtab {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.55rem 0.95rem;
+  border: 1px solid transparent;
+  border-radius: var(--adx-radius);
+  background: transparent;
+  font-family: inherit;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: #475569;
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+
+.adx-subtab:hover {
+  color: #0F172A;
+  background-color: rgba(255, 255, 255, 0.6);
+}
+
+.adx-subtab.is-active {
+  background-color: #FFFFFF;
+  color: var(--adx-red);
+  border-color: #CBD5E1;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.06);
+}
+
+.adx-subtab__badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 22px;
+  height: 20px;
+  padding: 0 0.4rem;
+  border-radius: 999px;
+  background-color: #E2E8F0;
+  color: #334155;
+  font-size: 0.6875rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.adx-subtab.is-active .adx-subtab__badge {
+  background-color: var(--adx-red-tint);
+  color: var(--adx-red);
+}
+
+.adx-section-intro {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  flex-wrap: wrap;
+  padding: 0.75rem 1rem;
+  margin-bottom: 1.15rem;
+  background-color: #FFFFFF;
+  border: 1px solid var(--adx-line);
+  border-left: 3px solid var(--adx-red);
+  border-radius: var(--adx-radius);
+  font-size: 0.8125rem;
+  color: var(--adx-ink-soft);
+}
+
+.adx-section-intro strong {
+  color: var(--adx-ink);
+}
