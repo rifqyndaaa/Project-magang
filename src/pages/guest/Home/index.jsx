@@ -4,7 +4,7 @@ import Icon from "../../../components/Icon";
 import BerandaArtikel from "../../../components/BerandaArtikel";
 import HomeStruktur from './HomeStruktur';
 import HomeSambutan from './HomeSambutan';
-import { getPublishedArticles } from "../../../services/articleStorage";
+import { getPublishedArticles, fetchArticlesFromDb } from "../../../services/articleStorage";
 import './Home.css';
 
 /* ============================================================================
@@ -133,8 +133,20 @@ export default function Home() {
   const [openFaqIndex, setOpenFaqIndex] = useState(0);
   const [heroSlide, setHeroSlide] = useState(0);
 
-  // Artikel & Informasi — hanya entri berstatus "Terbit" yang dibaca.
-  const [articles] = useState(() => getPublishedArticles());
+  // Artikel & Informasi — tampil cepat dari cache lokal, lalu sinkron dari Supabase.
+  const [articles, setArticles] = useState(() => getPublishedArticles());
+
+  useEffect(() => {
+    let active = true;
+    fetchArticlesFromDb({ publishedOnly: true }).then(({ rows, source }) => {
+      if (active && source === 'database' && Array.isArray(rows)) {
+        setArticles(rows);
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   // Pergantian latar hero. Dihentikan bila pengguna meminta gerak minimal.
   useEffect(() => {

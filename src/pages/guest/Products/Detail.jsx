@@ -3,29 +3,43 @@ import { useParams, Link, useNavigate } from 'react-router-dom';
 import Breadcrumbs from "../../../components/Breadcrumbs";
 import Icon from "../../../components/Icon";
 import ProductCard from "../../../components/ProductCard";
-import { getProductById, getPublicProducts, formatRupiah } from "../../../services/productStorage";
+import { getProductById, fetchProductByIdFromDb, fetchProductsFromDb, getPublicProducts, formatRupiah } from "../../../services/productStorage";
 
 export default function ProductDetailPage() {
   const { id } = useParams();
   const navigate = useNavigate();
-  const [product, setProduct] = useState(null);
-  const [relatedProducts, setRelatedProducts] = useState([]);
-  const [loading, setLoading] = useState(true);
+  const [product, setProduct] = useState(() => getProductById(id));
+  const [relatedProducts, setRelatedProducts] = useState(() => {
+    const item = getProductById(id);
+    if (!item) return [];
+    return getPublicProducts()
+      .filter((p) => p.id !== item.id && (p.category === item.category || p.originRegion === item.originRegion))
+      .slice(0, 3);
+  });
+  const [loading, setLoading] = useState(() => !getProductById(id));
 
   useEffect(() => {
     window.scrollTo(0, 0);
-    const item = getProductById(id);
-    setProduct(item);
+    let active = true;
 
-    if (item) {
-      const allPublic = getPublicProducts();
-      const related = allPublic
-        .filter((p) => p.id !== item.id && (p.category === item.category || p.originRegion === item.originRegion))
-        .slice(0, 3);
-      setRelatedProducts(related);
-    }
+    Promise.all([
+      fetchProductByIdFromDb(id),
+      fetchProductsFromDb({ publicOnly: true }),
+    ]).then(([dbItem, { rows }]) => {
+      if (!active) return;
+      if (dbItem) {
+        setProduct(dbItem);
+        const related = (rows || [])
+          .filter((p) => p.id !== dbItem.id && (p.category === dbItem.category || p.originRegion === dbItem.originRegion))
+          .slice(0, 3);
+        setRelatedProducts(related);
+      }
+      setLoading(false);
+    });
 
-    setLoading(false);
+    return () => {
+      active = false;
+    };
   }, [id]);
 
   if (loading) {

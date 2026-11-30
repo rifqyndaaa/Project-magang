@@ -4,6 +4,7 @@ import Breadcrumbs from "../../../components/Breadcrumbs";
 import Icon from "../../../components/Icon";
 import { getRegionById } from '../../../data/regionsData';
 import { fetchRegionData, staticMembers } from '../../../services/regionDataService';
+import { categoryLabel, fetchRegionFiles, formatUkuran } from '../../../services/regionFileService';
 import './Regions.css';
 
 export default function RegionStructure() {
@@ -19,6 +20,7 @@ export default function RegionStructure() {
   // lalu diganti data terbaru dari Supabase bila tersedia.
   // `dbData` menyimpan regionId agar data wilayah lama tidak bocor ke wilayah baru.
   const [dbData, setDbData] = useState(null);
+  const [filesData, setFilesData] = useState({ regionId: '', rows: [] });
 
   useEffect(() => {
     window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -31,10 +33,16 @@ export default function RegionStructure() {
       if (!active) return;
       setDbData({ regionId: region.id, members: res.members });
     });
+    fetchRegionFiles(region.id, { publicOnly: true }).then(({ rows }) => {
+      if (!active) return;
+      setFilesData({ regionId: region.id, rows });
+    });
     return () => {
       active = false;
     };
   }, [region]);
+
+  const regionFiles = region && filesData.regionId === region.id ? filesData.rows : [];
 
   const members = useMemo(
     () =>
@@ -441,6 +449,58 @@ export default function RegionStructure() {
               </Link>
             </div>
           </div>
+        )}
+
+        {regionFiles.length > 0 && (
+          <section className="reg-struct-table-card" style={{ marginTop: '1.75rem', padding: '1.35rem 1.5rem' }}>
+            <h2 style={{ margin: '0 0 0.85rem', fontSize: '1.05rem', color: '#0F172A' }}>
+              Dokumen &amp; Berkas Resmi {region.name}
+            </h2>
+            <div style={{ display: 'grid', gap: '0.75rem' }}>
+              {regionFiles.map((f) => (
+                <div
+                  key={f.id}
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    gap: '1rem',
+                    flexWrap: 'wrap',
+                    padding: '0.85rem 1rem',
+                    border: '1px solid #E2E8F0',
+                    borderRadius: '8px',
+                    backgroundColor: '#F8FAFC',
+                  }}
+                >
+                  <div>
+                    <div style={{ fontWeight: 700, color: '#0F172A', fontSize: '0.92rem' }}>
+                      {f.fileTitle}
+                    </div>
+                    <div style={{ fontSize: '0.78rem', color: '#64748B', marginTop: '0.2rem' }}>
+                      {[categoryLabel(f.category), f.docNumber, f.fileSize ? formatUkuran(f.fileSize) : '']
+                        .filter(Boolean)
+                        .join(' · ')}
+                    </div>
+                    {f.description && (
+                      <div style={{ fontSize: '0.8rem', color: '#475569', marginTop: '0.3rem' }}>
+                        {f.description}
+                      </div>
+                    )}
+                  </div>
+                  <a
+                    href={f.fileUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="region-btn-structure"
+                    style={{ padding: '0.45rem 0.9rem', fontSize: '0.8rem' }}
+                  >
+                    <Icon name="download" size={14} color="currentColor" />
+                    <span>Buka / Unduh</span>
+                  </a>
+                </div>
+              ))}
+            </div>
+          </section>
         )}
       </div>
     </div>

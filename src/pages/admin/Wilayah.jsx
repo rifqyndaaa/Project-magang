@@ -4,6 +4,7 @@ import Icon from "../../components/Icon";
 import { REKAPITULASI_JF_RIAU, TOTAL_JF_RIAU } from '../../data/regionsData';
 import { fetchMemberCounts } from '../../services/regionDataService';
 import RegionStructurePanel from './RegionStructurePanel';
+import RegionFilesPanel from './RegionFilesPanel';
 
 /**
  * Wilayah — Tabel pandangan data 12 kabupaten/kota + Pemprov Riau.
@@ -169,6 +170,9 @@ export default function AdminWilayah() {
 
       {/* Kelola Personel & Kepengurusan (Supabase) */}
       <RegionStructurePanel />
+
+      {/* Kelola Berkas & SK Wilayah (Supabase) */}
+      <RegionFilesPanel />
     </div>
   );
 }

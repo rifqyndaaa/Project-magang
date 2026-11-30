@@ -20,6 +20,8 @@
  * }
  */
 
+import { supabase } from '../lib/supabase';
+
 const ARTICLE_STORAGE_KEY = 'ifpi_beranda_artikel_v1';
 
 const MAX_THUMB_EDGE = 1200;
@@ -535,4 +537,133 @@ export async function fetchLinkPreview(rawUrl, proxyUrl = '') {
       lastError ? ` (${lastError})` : ''
     }. Silakan isi judul, sumber, dan ringkasan secara manual.`,
   };
+}
+
+/* ------------------------------------------------------------------ */
+/* Sinkronisasi Supabase (tabel `articles` & bucket `artikel-media`)  */
+/* ------------------------------------------------------------------ */
+
+const ARTICLE_BUCKET = 'artikel-media';
+
+export async function fetchArticlesFromDb({ publishedOnly = false } = {}) {
+  try {
+    let query = supabase
+      .from('articles')
+      .select('*')
+      .order('tanggal', { ascending: false })
+      .order('created_at', { ascending: false });
+
+    if (publishedOnly) {
+      query = query.eq('status', 'published');
+    }
+
+    const { data, error } = await query;
+    if (error || !Array.isArray(data) || data.length === 0) {
+      const local = publishedOnly ? getPublishedArticles() : getAllArticles();
+      return { rows: local, source: 'local', error: error?.message || '' };
+    }
+
+    const normalized = sortByDate(
+      data
+        .map((row) =>
+          normalizeArticle({
+            id: row.id,
+            judul: row.judul,
+            url: row.url,
+            sumber: row.sumber,
+            tanggal: row.tanggal,
+            ringkasan: row.ringkasan,
+            thumbnail: row.thumbnail,
+            lampiran: row.lampiran,
+            status: row.status,
+            createdAt: row.created_at,
+            updatedAt: row.updated_at,
+          })
+        )
+        .filter(Boolean)
+    );
+    return { rows: normalized, source: 'database', error: '' };
+  } catch (err) {
+    const local = publishedOnly ? getPublishedArticles() : getAllArticles();
+    return { rows: local, source: 'local', error: err.message || '' };
+  }
+}
+
+export async function uploadArticleMedia(file, folder = 'lampiran') {
+  if (!file) return { success: false, message: 'Tidak ada berkas dipilih.' };
+  const safeName = (file.name || 'file')
+    .replace(/[^a-zA-Z0-9._-]+/g, '-')
+    .replace(/-+/g, '-');
+  const path = `${folder}/${Date.now()}-${safeName}`;
+  try {
+    const { error: upErr } = await supabase.storage
+      .from(ARTICLE_BUCKET)
+      .upload(path, file, { upsert: true, contentType: file.type || 'application/octet-stream' });
+    if (upErr) return { success: false, message: upErr.message };
+    const { data } = supabase.storage.from(ARTICLE_BUCKET).getPublicUrl(path);
+    return { success: true, url: data.publicUrl };
+  } catch (err) {
+    return { success: false, message: err.message || 'Gagal mengunggah media.' };
+  }
+}
+
+export async function saveArticleDb(data) {
+  const localRes = saveArticle(data);
+  const now = new Date().toISOString();
+  const id =
+    data.id ||
+    `art-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
+
+  const payload = {
+    id,
+    judul: (data.judul || '').trim() || 'Tanpa judul',
+    url: data.url || '',
+    sumber: (data.sumber || '').trim() || hostnameOf(data.url || ''),
+    tanggal: data.tanggal || todayISO(),
+    ringkasan: (data.ringkasan || '').trim(),
+    thumbnail: data.thumbnail || null,
+    lampiran: normalizeLampiran(data.lampiran),
+    status: data.status === 'draft' ? 'draft' : 'published',
+    updated_at: now,
+  };
+
+  try {
+    const { error } = await supabase
+      .from('articles')
+      .upsert([{ ...payload, created_at: data.createdAt || now }], { onConflict: 'id' });
+    if (error) {
+      return localRes.success
+        ? { success: true, mode: 'local', warning: error.message }
+        : { success: false, message: error.message };
+    }
+    return { success: true, mode: 'database' };
+  } catch {
+    return localRes;
+  }
+}
+
+export async function deleteArticleDb(id) {
+  const localRes = deleteArticle(id);
+  try {
+    const { error } = await supabase.from('articles').delete().eq('id', id);
+    if (error) return localRes;
+    return { success: true };
+  } catch {
+    return localRes;
+  }
+}
+
+export async function toggleArticleStatusDb(id, currentStatus) {
+  const localRes = toggleArticleStatus(id);
+  const nextStatus = currentStatus === 'published' ? 'draft' : 'published';
+  try {
+    const { error } = await supabase
+      .from('articles')
+      .update({ status: nextStatus, updated_at: new Date().toISOString() })
+      .eq('id', id);
+    if (error) return localRes;
+    return { success: true, newStatus: nextStatus };
+  } catch {
+    return localRes;
+  }
 }

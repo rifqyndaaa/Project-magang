@@ -1,7 +1,9 @@
-// Layanan Penyimpanan Data Etalase Produk (Prototype localStorage)
+// Layanan Penyimpanan Data Etalase Produk (Supabase + fallback localStorage)
 // Portal Pengaduan & Aspirasi Masyarakat Pemerintah Provinsi Riau
+import { supabase } from '../lib/supabase';
 
 const PRODUCT_STORAGE_KEY = 'riau_etalase_produk_v1';
+const PRODUCT_BUCKET = 'produk-foto';
 const PRODUCT_CATEGORY_KEY = 'riau_etalase_kategori_v1';
 
 // Daftar Kategori Awal Default (Dapat Dikelola)
@@ -348,4 +350,156 @@ export function formatRupiah(amount) {
     minimumFractionDigits: 0,
     maximumFractionDigits: 0
   }).format(amount);
+}
+
+/* ------------------------------------------------------------------ */
+/* Sinkronisasi Supabase (tabel `products` & bucket `produk-foto`)    */
+/* ------------------------------------------------------------------ */
+
+function mapProductRow(row) {
+  if (!row) return null;
+  return {
+    id: row.id,
+    name: (row.name || '').trim(),
+    category: (row.category || 'Merchandise').trim(),
+    productType: row.product_type === 'dipamerkan' ? 'dipamerkan' : 'dijual',
+    price: Number(row.price) || 0,
+    sellerName: (row.seller_name || '').trim(),
+    sellerContact: (row.seller_contact || '').trim(),
+    originRegion: (row.origin_region || '').trim(),
+    image: (row.image || '').trim(),
+    shortDescription: (row.short_description || '').trim(),
+    description: (row.description || '').trim(),
+    status: row.status === 'hidden' ? 'hidden' : 'published',
+    featured: Boolean(row.featured),
+    createdAt: row.created_at || '',
+    updatedAt: row.updated_at || '',
+  };
+}
+
+export async function fetchProductsFromDb({ publicOnly = false } = {}) {
+  try {
+    let query = supabase
+      .from('products')
+      .select('*')
+      .order('created_at', { ascending: false });
+
+    if (publicOnly) {
+      query = query.eq('status', 'published');
+    }
+
+    const { data, error } = await query;
+    if (error || !Array.isArray(data) || data.length === 0) {
+      const local = publicOnly ? getPublicProducts() : getAllProducts();
+      return { rows: local, source: 'local', error: error?.message || '' };
+    }
+
+    return {
+      rows: data.map(mapProductRow).filter(Boolean),
+      source: 'database',
+      error: '',
+    };
+  } catch (err) {
+    const local = publicOnly ? getPublicProducts() : getAllProducts();
+    return { rows: local, source: 'local', error: err.message || '' };
+  }
+}
+
+export async function fetchProductByIdFromDb(id) {
+  if (!id) return null;
+  try {
+    const { data, error } = await supabase
+      .from('products')
+      .select('*')
+      .eq('id', id)
+      .maybeSingle();
+    if (!error && data) return mapProductRow(data);
+  } catch {
+    /* fallback to localStorage */
+  }
+  return getProductById(id);
+}
+
+export async function uploadProductPhoto(file) {
+  if (!file) return { success: false, message: 'Pilih foto produk terlebih dahulu.' };
+  if (file.size > 3 * 1024 * 1024) {
+    return { success: false, message: 'Ukuran foto maksimal 3 MB.' };
+  }
+  const safeName = (file.name || 'produk.jpg')
+    .replace(/[^a-zA-Z0-9._-]+/g, '-')
+    .replace(/-+/g, '-');
+  const path = `items/${Date.now()}-${safeName}`;
+  try {
+    const { error: upErr } = await supabase.storage
+      .from(PRODUCT_BUCKET)
+      .upload(path, file, { upsert: true, contentType: file.type || 'image/jpeg' });
+    if (upErr) return { success: false, message: upErr.message };
+    const { data } = supabase.storage.from(PRODUCT_BUCKET).getPublicUrl(path);
+    return { success: true, url: data.publicUrl };
+  } catch (err) {
+    return { success: false, message: err.message || 'Gagal mengunggah foto.' };
+  }
+}
+
+export async function saveProductDb(productData) {
+  const localRes = saveProduct(productData);
+  const saved = localRes.product || productData;
+  const now = new Date().toISOString();
+
+  const payload = {
+    id: saved.id,
+    name: (saved.name || '').trim(),
+    category: (saved.category || 'Merchandise').trim(),
+    product_type: saved.productType === 'dipamerkan' ? 'dipamerkan' : 'dijual',
+    price: saved.productType === 'dipamerkan' ? 0 : Number(saved.price || 0),
+    seller_name: (saved.sellerName || '').trim() || null,
+    seller_contact: (saved.sellerContact || '').trim() || null,
+    origin_region: (saved.originRegion || '').trim() || null,
+    image: (saved.image || '').trim() || null,
+    short_description: (saved.shortDescription || '').trim() || null,
+    description: (saved.description || '').trim() || null,
+    status: saved.status === 'hidden' ? 'hidden' : 'published',
+    featured: Boolean(saved.featured),
+    updated_at: now,
+  };
+
+  try {
+    const { error } = await supabase
+      .from('products')
+      .upsert([{ ...payload, created_at: saved.createdAt || now }], { onConflict: 'id' });
+    if (error) {
+      return localRes.success
+        ? { success: true, mode: 'local', warning: error.message }
+        : { success: false, error: error.message };
+    }
+    return { success: true, mode: 'database', product: saved };
+  } catch {
+    return localRes;
+  }
+}
+
+export async function deleteProductDb(id) {
+  const localRes = deleteProduct(id);
+  try {
+    const { error } = await supabase.from('products').delete().eq('id', id);
+    if (error) return localRes;
+    return { success: true };
+  } catch {
+    return localRes;
+  }
+}
+
+export async function toggleProductVisibilityDb(id, currentStatus) {
+  const localRes = toggleProductVisibility(id);
+  const nextStatus = currentStatus === 'published' ? 'hidden' : 'published';
+  try {
+    const { error } = await supabase
+      .from('products')
+      .update({ status: nextStatus, updated_at: new Date().toISOString() })
+      .eq('id', id);
+    if (error) return localRes;
+    return { success: true, newStatus: nextStatus };
+  } catch {
+    return localRes;
+  }
 }

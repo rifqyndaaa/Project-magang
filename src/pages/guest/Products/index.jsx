@@ -5,13 +5,13 @@ import Icon from "../../../components/Icon";
 import PageHeader from "../../../components/PageHeader";
 import ProductCard from "../../../components/ProductCard";
 import ProductDetailModal from "../../../components/ProductDetailModal";
-import { getPublicProducts, getProductCategories, getProductById } from "../../../services/productStorage";
+import { getPublicProducts, fetchProductsFromDb, getProductCategories, getProductById } from "../../../services/productStorage";
 import { RIAU_REGIONS } from '../../../data/categories';
 
 export default function ProductsPage() {
   const [searchParams, setSearchParams] = useSearchParams();
-  const [products, setProducts] = useState([]);
-  const [categories, setCategories] = useState([]);
+  const [products, setProducts] = useState(() => getPublicProducts());
+  const [categories] = useState(() => ['Semua Kategori', ...getProductCategories()]);
   const [searchQuery, setSearchQuery] = useState(searchParams.get('q') || '');
   const [selectedCategory, setSelectedCategory] = useState(searchParams.get('kategori') || 'Semua Kategori');
   const [selectedType, setSelectedType] = useState(searchParams.get('jenis') || 'semua'); // 'semua' | 'dijual' | 'dipamerkan'
@@ -19,22 +19,26 @@ export default function ProductsPage() {
   const [sortBy, setSortBy] = useState('terbaru'); // 'terbaru' | 'harga-terendah' | 'harga-tertinggi' | 'nama-az'
 
   // Modal Detail State
-  const [activeModalProduct, setActiveModalProduct] = useState(null);
-
-  // Muat data produk dan kategori
-  useEffect(() => {
-    const loadedProducts = getPublicProducts();
-    setProducts(loadedProducts);
-    setCategories(['Semua Kategori', ...getProductCategories()]);
-
-    // Cek apakah ada query param ?detail=id
+  const [activeModalProduct, setActiveModalProduct] = useState(() => {
     const detailId = searchParams.get('detail');
-    if (detailId) {
-      const target = getProductById(detailId);
-      if (target) {
-        setActiveModalProduct(target);
+    return detailId ? getProductById(detailId) : null;
+  });
+
+  // Muat data produk dari Supabase
+  useEffect(() => {
+    let active = true;
+    fetchProductsFromDb({ publicOnly: true }).then(({ rows, source }) => {
+      if (!active || source !== 'database' || !Array.isArray(rows)) return;
+      setProducts(rows);
+      const detailId = searchParams.get('detail');
+      if (detailId) {
+        const target = rows.find((p) => p.id === detailId);
+        if (target) setActiveModalProduct(target);
       }
-    }
+    });
+    return () => {
+      active = false;
+    };
   }, [searchParams]);
 
   // Sinkronisasi query params ke URL ketika filter berubah

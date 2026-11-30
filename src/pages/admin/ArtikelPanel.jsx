@@ -1,10 +1,12 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import Icon from '../../components/Icon';
 import {
   getAllArticles,
-  saveArticle,
-  deleteArticle,
-  toggleArticleStatus,
+  fetchArticlesFromDb,
+  saveArticleDb,
+  deleteArticleDb,
+  toggleArticleStatusDb,
+  uploadArticleMedia,
   fetchLinkPreview,
   fileToCompressedDataUrl,
   fileToAttachment,
@@ -38,6 +40,7 @@ const EMPTY_FORM = {
  */
 export default function ArtikelPanel() {
   const [version, setVersion] = useState(0);
+  const [articles, setArticles] = useState(() => getAllArticles());
   const [form, setForm] = useState(EMPTY_FORM);
   const [notice, setNotice] = useState(null);
   const [isFetching, setIsFetching] = useState(false);
@@ -45,8 +48,17 @@ export default function ArtikelPanel() {
   const [confirmDelete, setConfirmDelete] = useState(null);
   const [showForm, setShowForm] = useState(false);
 
-  const articles = getAllArticles();
-  void version;
+  useEffect(() => {
+    let active = true;
+    fetchArticlesFromDb().then(({ rows }) => {
+      if (active && Array.isArray(rows)) {
+        setArticles(rows);
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, [version]);
 
   const reload = () => setVersion((v) => v + 1);
 
@@ -98,6 +110,12 @@ export default function ArtikelPanel() {
     e.target.value = '';
     if (!file) return;
     try {
+      const uploaded = await uploadArticleMedia(file, 'thumbnails');
+      if (uploaded.success) {
+        update({ thumbnail: uploaded.url });
+        flash('ok', 'Gambar diunggah ke Supabase Storage.');
+        return;
+      }
       const dataUrl = await fileToCompressedDataUrl(file);
       update({ thumbnail: dataUrl });
       flash('ok', 'Gambar diunggah dan dioptimalkan otomatis.');
@@ -113,6 +131,19 @@ export default function ArtikelPanel() {
     e.target.value = '';
     if (!file) return;
     try {
+      const uploaded = await uploadArticleMedia(file, 'lampiran');
+      if (uploaded.success) {
+        update({
+          lampiran: {
+            nama: file.name,
+            url: uploaded.url,
+            tipe: file.type || 'application/pdf',
+            ukuran: file.size,
+          },
+        });
+        flash('ok', 'Dokumen diunggah ke Supabase Storage. Akan muncul sebagai tombol unduh di Beranda.');
+        return;
+      }
       const doc = await fileToAttachment(file);
       update({ lampiran: doc });
       flash('ok', 'Dokumen dilampirkan. Akan muncul sebagai tombol unduh di Beranda.');
@@ -123,7 +154,7 @@ export default function ArtikelPanel() {
 
   /* ---------------- Simpan / Hapus ---------------- */
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
 
     if (!form.judul.trim()) {
@@ -141,7 +172,7 @@ export default function ArtikelPanel() {
       sumber: form.sumber.trim() || hostnameOf(form.url),
     };
 
-    const res = saveArticle(payload);
+    const res = await saveArticleDb(payload);
     if (!res.success) {
       flash('err', res.message);
       return;
@@ -159,8 +190,8 @@ export default function ArtikelPanel() {
     setShowForm(true);
   };
 
-  const handleDelete = (id) => {
-    const res = deleteArticle(id);
+  const handleDelete = async (id) => {
+    const res = await deleteArticleDb(id);
     if (res.success) {
       setConfirmDelete(null);
       reload();
@@ -170,8 +201,9 @@ export default function ArtikelPanel() {
     }
   };
 
-  const handleToggle = (id) => {
-    const res = toggleArticleStatus(id);
+  const handleToggle = async (id) => {
+    const current = articles.find((a) => a.id === id)?.status || 'published';
+    const res = await toggleArticleStatusDb(id, current);
     if (res.success) {
       reload();
       flash(
