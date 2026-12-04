@@ -265,6 +265,40 @@ export default function AdminLayout() {
           </div>
         </main>
       </div>
+
+      {/* NAVIGASI BAWAH MOBILE (<= 768px) */}
+      <nav className="adx-mobile-nav" aria-label="Navigasi cepat mobile">
+        <NavLink
+          to="/admin"
+          end
+          className={({ isActive }) => `adx-mobile-nav__item${isActive ? ' is-active' : ''}`}
+        >
+          <Icon name="shield" size={16} color="currentColor" />
+          <span>Kendali</span>
+        </NavLink>
+        <NavLink
+          to="/admin/pengajuan"
+          className={({ isActive }) => `adx-mobile-nav__item${isActive ? ' is-active' : ''}`}
+        >
+          <Icon name="file-check" size={16} color="currentColor" />
+          <span>Pengajuan</span>
+        </NavLink>
+        <NavLink
+          to="/admin/penanganan"
+          className={({ isActive }) => `adx-mobile-nav__item${isActive ? ' is-active' : ''}`}
+        >
+          <Icon name="clock" size={16} color="currentColor" />
+          <span>Antrean</span>
+        </NavLink>
+        <button
+          type="button"
+          className={`adx-mobile-nav__item${mobileMenuOpen ? ' is-active' : ''}`}
+          onClick={() => setMobileMenuOpen((prev) => !prev)}
+        >
+          <Icon name="menu" size={16} color="currentColor" />
+          <span>Semua Menu</span>
+        </button>
+      </nav>
     </div>
   );
 }

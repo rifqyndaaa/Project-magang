@@ -115,7 +115,7 @@ export default function AdminPengajuan() {
           )}
         </div>
 
-        <div className="adx-table-scroll">
+        <div className="adx-table-scroll adx-desktop-table">
           <table className="adx-table">
             <thead>
               <tr>
@@ -181,6 +181,41 @@ export default function AdminPengajuan() {
               })}
             </tbody>
           </table>
+        </div>
+
+        {/* Tampilan Kartu Mobile (<= 768px) */}
+        <div className="adx-mobile-cards">
+          {pagedReports.map((report) => {
+            const catObj = getCategoryDetails(report.category);
+            const created = new Date(report.createdAt);
+            return (
+              <article key={report.id} className="adx-mcard">
+                <div className="adx-mcard__top">
+                  <Link to={`/admin/report/${report.id}`} className="adx-ticket">
+                    {report.ticketNumber}
+                  </Link>
+                  <StatusBadge status={report.status} size="sm" />
+                </div>
+                <h3 className="adx-mcard__title">{report.title}</h3>
+                <div className="adx-mcard__meta">
+                  <div><strong>{report.name}</strong> &middot; {report.contact}</div>
+                  <div>{catObj ? catObj.name : report.category} &middot; {report.region || 'Provinsi Riau'}</div>
+                  <div>{created.toLocaleDateString('id-ID', { day: '2-digit', month: 'short', year: 'numeric' })}</div>
+                </div>
+                <div className="adx-mcard__foot">
+                  {report.adminResponse?.message ? (
+                    <span className="adx-flag adx-flag--yes"><span className="adx-flag__dot" />Sudah Ditanggapi</span>
+                  ) : (
+                    <span className="adx-flag adx-flag--no"><span className="adx-flag__dot" />Belum Ditanggapi</span>
+                  )}
+                  <Link to={`/admin/report/${report.id}`} className="adx-btn adx-btn--xs adx-btn--primary">
+                    Detail
+                  </Link>
+                </div>
+              </article>
+            );
+          })}
+        </div>
 
           {reports.length === 0 && (
             <div className="adx-empty">
@@ -215,7 +250,6 @@ export default function AdminPengajuan() {
               </div>
             </div>
           )}
-        </div>
       </section>
     </div>
   );

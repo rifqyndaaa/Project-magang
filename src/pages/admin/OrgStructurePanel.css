@@ -1,0 +1,90 @@
+/* ============================================================
+   ORG STRUCTURE PANEL — Avatar & Upload Foto Pengurus
+   ============================================================ */
+
+.osp-avatar {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  object-fit: cover;
+  object-position: center top;
+  border: 1px solid #E2E8F0;
+  background-color: #F8FAFC;
+  display: block;
+  flex-shrink: 0;
+}
+
+.osp-avatar--empty {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: #B8202D;
+  background-color: #FEF2F2;
+  border-color: #FECACA;
+}
+
+.osp-photo-box {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  flex-wrap: wrap;
+  padding: 0.75rem 0.9rem;
+  background-color: #FFFFFF;
+  border: 1px dashed #CBD5E1;
+  border-radius: 6px;
+}
+
+.osp-photo-preview {
+  width: 60px;
+  height: 60px;
+  border-radius: 50%;
+  object-fit: cover;
+  object-position: center top;
+  border: 2px solid #E2E8F0;
+  background-color: #F8FAFC;
+  flex-shrink: 0;
+}
+
+.osp-photo-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  min-width: 0;
+  flex: 1 1 200px;
+}
+
+.osp-photo-btns {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+.osp-file-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.42rem 0.8rem;
+  border: 1px solid #CBD5E1;
+  border-radius: 6px;
+  background-color: #FFFFFF;
+  font-size: 0.78125rem;
+  font-weight: 600;
+  color: #1E293B;
+  cursor: pointer;
+  transition: border-color 0.15s ease, color 0.15s ease, background-color 0.15s ease;
+}
+
+.osp-file-label:hover {
+  border-color: #B8202D;
+  color: #B8202D;
+  background-color: #FDF2F4;
+}
+
+.osp-file-hint {
+  font-size: 0.71875rem;
+  color: #64748B;
+  line-height: 1.4;
+}
