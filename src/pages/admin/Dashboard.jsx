@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import Icon from "../../components/Icon";
 import StatusBadge from "../../components/StatusBadge";
@@ -8,12 +8,14 @@ import {
   ADMIN_STATUSES,
   getCategoryDetails
 } from '../../data/categories';
-import { getReportStats, filterReports, exportReportsToCSV, syncReportsFromSupabase } from "../../services/storage";
+import { getAllReports, getReportStats, filterReports, exportReportsToCSV, syncReportsFromSupabase } from "../../services/storage";
 
 const EMPTY_FILTER = { query: '', status: '', category: '', region: '' };
+const PAGE_SIZE = 10;
 
 export default function AdminDashboard() {
   const [filterState, setFilterState] = useState(EMPTY_FILTER);
+  const [page, setPage] = useState(1);
   const [, setRefreshKey] = useState(0);
 
   useEffect(() => {
@@ -23,18 +25,43 @@ export default function AdminDashboard() {
     });
   }, []);
 
+  const allReports = getAllReports();
   const reports = filterReports(filterState);
   const stats = getReportStats();
   const lastSynced = new Date();
 
-  const loadData = () => setRefreshKey(k => k + 1);
+  const totalPages = Math.max(1, Math.ceil(reports.length / PAGE_SIZE));
+  const safePage = Math.min(page, totalPages);
+  const pagedReports = reports.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE);
+
+  const categoryCounts = useMemo(() => {
+    const map = {};
+    for (const r of allReports) {
+      map[r.category] = (map[r.category] || 0) + 1;
+    }
+    return CATEGORIES.map((c) => ({
+      id: c.id,
+      name: c.name,
+      count: map[c.id] || 0,
+    }));
+  }, [allReports]);
+
+  const recentReports = useMemo(() => allReports.slice(0, 4), [allReports]);
+
+  const loadData = () => {
+    syncReportsFromSupabase().then(() => setRefreshKey(k => k + 1));
+  };
 
   const handleFilterChange = (e) => {
     const { name, value } = e.target;
+    setPage(1);
     setFilterState(prev => ({ ...prev, [name]: value }));
   };
 
-  const handleResetFilter = () => setFilterState(EMPTY_FILTER);
+  const handleResetFilter = () => {
+    setPage(1);
+    setFilterState(EMPTY_FILTER);
+  };
 
   const handleExport = () => exportReportsToCSV(reports);
 
@@ -90,7 +117,7 @@ export default function AdminDashboard() {
         </div>
 
         <div className="adx-page-head__actions">
-          <button type="button" onClick={handleExport} className="adx-btn" id="btn-admin-export-csv">
+          <button type="button" onClick={handleExport} className="adx-btn adx-btn--outline" id="btn-admin-export-csv">
             <Icon name="download" size={14} color="currentColor" />
             <span>Ekspor Data ({reports.length})</span>
           </button>
@@ -108,7 +135,10 @@ export default function AdminDashboard() {
             key={kpi.key}
             type="button"
             className={`adx-kpi adx-kpi--${kpi.tone}${filterState.status === kpi.key ? ' is-active' : ''}`}
-            onClick={() => setFilterState(prev => ({ ...prev, status: kpi.key }))}
+            onClick={() => {
+              setPage(1);
+              setFilterState(prev => ({ ...prev, status: kpi.key }));
+            }}
             aria-pressed={filterState.status === kpi.key}
           >
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', width: '100%', marginBottom: '0.2rem' }}>
@@ -119,6 +149,90 @@ export default function AdminDashboard() {
             <span className="adx-kpi__note">{kpi.note}</span>
           </button>
         ))}
+      </div>
+
+      {/* Ringkasan Distribusi & Aktivitas Terbaru (Data Asli) */}
+      <div className="adx-overview-grid">
+        <section className="adx-overview-card" aria-label="Distribusi status pengajuan">
+          <div className="adx-overview-card__head">
+            <h2 className="adx-overview-card__title">Progres Penanganan &amp; Kategori</h2>
+            <span className="adx-overview-card__meta">{stats.total} total</span>
+          </div>
+
+          <div className="adx-progress-track" aria-hidden="true">
+            {stats.total > 0 && (
+              <>
+                <div
+                  className="adx-progress-seg adx-progress-seg--baru"
+                  style={{ width: `${(stats.baru / stats.total) * 100}%` }}
+                />
+                <div
+                  className="adx-progress-seg adx-progress-seg--proses"
+                  style={{ width: `${(stats.diproses / stats.total) * 100}%` }}
+                />
+                <div
+                  className="adx-progress-seg adx-progress-seg--selesai"
+                  style={{ width: `${(stats.selesai / stats.total) * 100}%` }}
+                />
+              </>
+            )}
+          </div>
+
+          <div className="adx-legend-row">
+            <span className="adx-legend-item">
+              <span className="adx-legend-dot" style={{ backgroundColor: 'var(--adx-red)' }} />
+              Baru ({stats.baru})
+            </span>
+            <span className="adx-legend-item">
+              <span className="adx-legend-dot" style={{ backgroundColor: '#0284C7' }} />
+              Diproses ({stats.diproses})
+            </span>
+            <span className="adx-legend-item">
+              <span className="adx-legend-dot" style={{ backgroundColor: '#059669' }} />
+              Selesai ({stats.selesai})
+            </span>
+          </div>
+
+          <div className="adx-cat-list">
+            {categoryCounts.map((c) => (
+              <div key={c.id} className="adx-cat-item">
+                <span className="adx-cat-item__name">{c.name}</span>
+                <span className="adx-cat-item__val">{c.count}</span>
+              </div>
+            ))}
+          </div>
+        </section>
+
+        <section className="adx-overview-card" aria-label="Pengajuan terbaru">
+          <div className="adx-overview-card__head">
+            <h2 className="adx-overview-card__title">Pengajuan Terbaru</h2>
+            <Link to="/admin/penanganan" className="adx-btn adx-btn--xs adx-btn--outline">
+              Buka Antrean
+            </Link>
+          </div>
+
+          {recentReports.length > 0 ? (
+            <ul className="adx-recent-list">
+              {recentReports.map((item) => (
+                <li key={item.id}>
+                  <Link to={`/admin/report/${item.id}`} className="adx-recent-item">
+                    <div className="adx-recent-item__main">
+                      <span className="adx-recent-item__title">{item.title}</span>
+                      <span className="adx-recent-item__meta">
+                        {item.ticketNumber} &middot; {item.name} &middot; {item.region || 'Provinsi Riau'}
+                      </span>
+                    </div>
+                    <StatusBadge status={item.status} size="sm" />
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p style={{ margin: 0, fontSize: '0.8125rem', color: 'var(--adx-ink-mute)' }}>
+              Belum ada pengajuan yang masuk.
+            </p>
+          )}
+        </section>
       </div>
 
       <section className="adx-panel">
@@ -225,7 +339,7 @@ export default function AdminDashboard() {
               </tr>
             </thead>
             <tbody>
-              {reports.map((report) => {
+              {pagedReports.map((report) => {
                 const catObj = getCategoryDetails(report.category);
                 const created = new Date(report.createdAt);
                 return (
@@ -308,6 +422,32 @@ export default function AdminDashboard() {
                   Bersihkan filter
                 </button>
               )}
+            </div>
+          )}
+
+          {reports.length > PAGE_SIZE && (
+            <div className="adx-pagination">
+              <span>
+                Halaman <strong>{safePage}</strong> dari <strong>{totalPages}</strong> ({reports.length} data)
+              </span>
+              <div className="adx-pagination__controls">
+                <button
+                  type="button"
+                  className="adx-btn adx-btn--xs"
+                  disabled={safePage <= 1}
+                  onClick={() => setPage((p) => Math.max(1, p - 1))}
+                >
+                  Sebelumnya
+                </button>
+                <button
+                  type="button"
+                  className="adx-btn adx-btn--xs"
+                  disabled={safePage >= totalPages}
+                  onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+                >
+                  Berikutnya
+                </button>
+              </div>
             </div>
           )}
         </div>

@@ -70,12 +70,6 @@ export default function AdminLogin() {
     }
   };
 
-  const handleQuickFill = (u, p) => {
-    setUsername(u);
-    setPassword(p);
-    setError('');
-  };
-
   const handleCapsCheck = (e) => {
     if (typeof e.getModifierState === 'function') {
       setCapsLock(e.getModifierState('CapsLock'));
@@ -231,34 +225,6 @@ export default function AdminLogin() {
                 </button>
               </div>
             </form>
-
-            <section className="adx-login__creds" aria-label="Akun resmi pengurus">
-              <h2 className="adx-login__creds-title">Akun Resmi Tersedia</h2>
-              <div className="adx-login__creds-grid">
-                <button
-                  type="button"
-                  className="adx-login__cred"
-                  onClick={() => handleQuickFill('admin', 'admin123')}
-                >
-                  <strong>Super Admin</strong>
-                  <code>admin / admin123</code>
-                  <span>Isi otomatis</span>
-                </button>
-
-                <button
-                  type="button"
-                  className="adx-login__cred"
-                  onClick={() => handleQuickFill('petugas', 'riau2026')}
-                >
-                  <strong>Petugas Verifikator</strong>
-                  <code>petugas / riau2026</code>
-                  <span>Isi otomatis</span>
-                </button>
-              </div>
-              <p className="adx-login__note">
-                Klik kartu akun di atas untuk mengisi otomatis nama pengguna dan kata sandi resmi.
-              </p>
-            </section>
 
             <p className="adx-login__note adx-login__note--legal">
               <strong>Keamanan Portal.</strong> Akses halaman ini dilindungi dan hanya dapat digunakan oleh pengurus yang memiliki wewenang resmi DPW IFPI Provinsi Riau.

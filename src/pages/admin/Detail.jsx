@@ -130,12 +130,11 @@ export default function AdminDetail() {
           </a>
           <button
             type="button"
-            className="adx-btn"
-            style={{ color: '#DC2626', borderColor: '#FCA5A5', backgroundColor: '#FEF2F2' }}
+            className="adx-btn adx-btn--danger"
             onClick={handleDeleteReport}
             title="Hapus laporan ini secara permanen"
           >
-            <Icon name="trash" size={14} color="#DC2626" />
+            <Icon name="trash" size={14} color="currentColor" />
             <span>Hapus Pengajuan</span>
           </button>
         </div>

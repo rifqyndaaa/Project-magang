@@ -38,6 +38,25 @@ const NAV_GROUPS = [
   }
 ];
 
+function resolvePageContext(pathname, search) {
+  if (pathname === '/admin') return { group: 'Layanan Publik', title: 'Panel Kendali' };
+  if (pathname.startsWith('/admin/pengajuan/')) return { group: 'Layanan Publik', title: 'Detail Pengajuan' };
+  if (pathname === '/admin/pengajuan') return { group: 'Layanan Publik', title: 'Data Pengajuan' };
+  if (pathname === '/admin/penanganan') return { group: 'Layanan Publik', title: 'Verifikasi & Penanganan' };
+  if (pathname.startsWith('/admin/report/')) return { group: 'Layanan Publik', title: 'Detail & Verifikasi Tiket' };
+  if (pathname === '/admin/organisasi') return { group: 'Organisasi & Wilayah', title: 'Struktur Organisasi' };
+  if (pathname === '/admin/wilayah') return { group: 'Organisasi & Wilayah', title: 'Wilayah & Personel' };
+  if (pathname === '/admin/kegiatan') return { group: 'Organisasi & Wilayah', title: 'Kegiatan & Agenda' };
+  if (pathname === '/admin/merchandise') return { group: 'Publikasi & Etalase', title: 'Merchandise & Produk' };
+  if (pathname === '/admin/pengaturan') {
+    const isArtikel = search.includes('tab=artikel');
+    return isArtikel
+      ? { group: 'Publikasi & Etalase', title: 'Artikel & Informasi' }
+      : { group: 'Sistem', title: 'Pengaturan & Ekspor' };
+  }
+  return { group: 'Administrasi', title: 'Panel Petugas IFPI' };
+}
+
 export default function AdminLayout() {
   const navigate = useNavigate();
   const location = useLocation();
@@ -58,6 +77,8 @@ export default function AdminLayout() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [adminUser, location.pathname]
   );
+
+  const pageContext = resolvePageContext(location.pathname, location.search);
 
   const handleLogout = () => {
     logoutAdmin();
@@ -96,13 +117,34 @@ export default function AdminLayout() {
           <Link to="/admin" className="adx-header__brand">
             <img src="/images/logo.jpeg" alt="Logo IFPI" className="adx-header__logo" />
             <div className="adx-header__titles">
-              <span className="adx-header__title">Panel Petugas &amp; Verifikator IFPI</span>
-              <span className="adx-header__subtitle">Ikatan Fungsional Pengadaan Indonesia &middot; DPW Riau</span>
+              <span className="adx-header__title">DPW IFPI Riau</span>
+              <span className="adx-header__subtitle">Sistem Administrasi</span>
             </div>
           </Link>
+
+          <div className="adx-header__context">
+            <nav className="adx-breadcrumb" aria-label="Breadcrumb admin">
+              <span>Admin</span>
+              <span className="adx-breadcrumb__sep">/</span>
+              <span>{pageContext.group}</span>
+              <span className="adx-breadcrumb__sep">/</span>
+              <span className="adx-breadcrumb__current">{pageContext.title}</span>
+            </nav>
+            <span className="adx-header__page-title">{pageContext.title}</span>
+          </div>
         </div>
 
         <div className="adx-header__right">
+          <Link
+            to="/admin/penanganan"
+            className="adx-notif-btn"
+            title={counts.baru > 0 ? `${counts.baru} pengajuan menunggu verifikasi` : 'Antrean verifikasi'}
+          >
+            <Icon name="bell" size={14} color="currentColor" />
+            <span>Antrean</span>
+            {counts.baru > 0 && <span className="adx-notif-badge">{counts.baru}</span>}
+          </Link>
+
           <Link
             to="/"
             target="_blank"
@@ -111,7 +153,7 @@ export default function AdminLayout() {
             title="Buka portal publik di tab baru"
           >
             <Icon name="external-link" size={13} color="currentColor" />
-            <span>Lihat Portal Publik</span>
+            <span>Portal Publik</span>
           </Link>
 
           <div className="adx-account">
@@ -124,22 +166,12 @@ export default function AdminLayout() {
                 <span className="adx-account__badge">{adminUser.role}</span>
               </span>
             </div>
-            <button
-              type="button"
-              onClick={handleLogout}
-              className="adx-logout"
-              title="Keluar dari panel admin"
-            >
-              <Icon name="log-out" size={13} color="currentColor" />
-              <span>Keluar</span>
-            </button>
           </div>
         </div>
       </header>
 
       {/* FRAME: SIDEBAR + MAIN CONTENT */}
       <div className="adx-frame">
-        {/* Overlay backdrop mobile */}
         {mobileMenuOpen && (
           <div
             className="adx-sidebar-backdrop"
@@ -161,31 +193,31 @@ export default function AdminLayout() {
                   {group.items.map((item) => {
                     const hasQuery = item.to.includes('?');
                     return (
-                    <NavLink
-                      key={item.to}
-                      to={item.to}
-                      end={item.end}
-                      onClick={() => setMobileMenuOpen(false)}
-                      className={({ isActive }) => {
-                        const active = hasQuery
-                          ? `${location.pathname}${location.search || '?tab=sistem'}` === item.to
-                          : isActive;
-                        return `adx-nav__item${active ? ' is-active' : ''}`;
-                      }}
-                    >
-                      <Icon name={item.icon} size={15} color="currentColor" />
-                      <span className="adx-nav__text">{item.label}</span>
-                      {item.countKey && counts[item.countKey] > 0 && (
-                        <span className="adx-nav__count" aria-hidden="true">
-                          {counts[item.countKey]}
-                        </span>
-                      )}
-                      {item.countKey && counts[item.countKey] > 0 && (
-                        <span className="gov-visually-hidden">
-                          , {counts[item.countKey]} pengajuan
-                        </span>
-                      )}
-                    </NavLink>
+                      <NavLink
+                        key={item.to}
+                        to={item.to}
+                        end={item.end}
+                        onClick={() => setMobileMenuOpen(false)}
+                        className={({ isActive }) => {
+                          const active = hasQuery
+                            ? `${location.pathname}${location.search || '?tab=sistem'}` === item.to
+                            : isActive;
+                          return `adx-nav__item${active ? ' is-active' : ''}`;
+                        }}
+                      >
+                        <Icon name={item.icon} size={15} color="currentColor" />
+                        <span className="adx-nav__text">{item.label}</span>
+                        {item.countKey && counts[item.countKey] > 0 && (
+                          <span className="adx-nav__count" aria-hidden="true">
+                            {counts[item.countKey]}
+                          </span>
+                        )}
+                        {item.countKey && counts[item.countKey] > 0 && (
+                          <span className="gov-visually-hidden">
+                            , {counts[item.countKey]} pengajuan
+                          </span>
+                        )}
+                      </NavLink>
                     );
                   })}
                 </nav>
@@ -194,13 +226,35 @@ export default function AdminLayout() {
           </div>
 
           <div className="adx-sidebar__foot">
-            <div className="adx-sidebar__foot-badge">
-              <span className="adx-sidebar__dot" />
-              <span>Cloud Database Aktif</span>
+            <div className="adx-sidebar__profile">
+              <div className="adx-sidebar__avatar" aria-hidden="true">
+                {initials || 'AD'}
+              </div>
+              <div className="adx-sidebar__profile-info">
+                <span className="adx-sidebar__profile-name">{adminUser.name}</span>
+                <span className="adx-sidebar__profile-role">{adminUser.role}</span>
+              </div>
             </div>
-            <p className="adx-sidebar__foot-copy">
-              DPW IFPI Provinsi Riau &middot; 2026
-            </p>
+
+            <button
+              type="button"
+              onClick={handleLogout}
+              className="adx-sidebar__logout"
+              title="Keluar dari panel admin"
+            >
+              <Icon name="log-out" size={14} color="currentColor" />
+              <span>Keluar dari Sesi</span>
+            </button>
+
+            <div style={{ marginTop: '0.75rem', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.5rem' }}>
+              <span className="adx-sidebar__foot-badge">
+                <span className="adx-sidebar__dot" />
+                <span>Supabase Aktif</span>
+              </span>
+              <span className="adx-sidebar__foot-copy" style={{ margin: 0 }}>
+                2026
+              </span>
+            </div>
           </div>
         </aside>
 

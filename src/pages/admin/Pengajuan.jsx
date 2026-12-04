@@ -6,6 +6,7 @@ import { CATEGORIES, RIAU_REGIONS, ADMIN_STATUSES, getCategoryDetails } from '..
 import { filterReports, getAllReports, exportReportsToCSV, syncReportsFromSupabase } from "../../services/storage";
 
 const EMPTY = { query: '', status: '', category: '', region: '' };
+const PAGE_SIZE = 10;
 
 /**
  * Data Pengajuan — daftar lengkap tanpa ringkasan statistik.
@@ -13,6 +14,7 @@ const EMPTY = { query: '', status: '', category: '', region: '' };
  */
 export default function AdminPengajuan() {
   const [filterState, setFilterState] = useState(EMPTY);
+  const [page, setPage] = useState(1);
   const [, setTick] = useState(0);
 
   useEffect(() => {
@@ -24,9 +26,13 @@ export default function AdminPengajuan() {
 
   const reports = filterReports(filterState);
   const total = getAllReports().length;
+  const totalPages = Math.max(1, Math.ceil(reports.length / PAGE_SIZE));
+  const safePage = Math.min(page, totalPages);
+  const pagedReports = reports.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE);
 
   const change = (e) => {
     const { name, value } = e.target;
+    setPage(1);
     setFilterState(prev => ({ ...prev, [name]: value }));
   };
 
@@ -125,7 +131,7 @@ export default function AdminPengajuan() {
               </tr>
             </thead>
             <tbody>
-              {reports.map((report) => {
+              {pagedReports.map((report) => {
                 const catObj = getCategoryDetails(report.category);
                 const created = new Date(report.createdAt);
                 return (
@@ -180,7 +186,33 @@ export default function AdminPengajuan() {
             <div className="adx-empty">
               <p className="adx-empty__title">Tidak ada data yang cocok</p>
               <p className="adx-empty__desc">Ubah kata kunci atau bersihkan filter untuk melihat seluruh pengajuan.</p>
-              <button type="button" className="adx-btn" onClick={() => setFilterState(EMPTY)}>Bersihkan filter</button>
+              <button type="button" className="adx-btn" onClick={() => { setPage(1); setFilterState(EMPTY); }}>Bersihkan filter</button>
+            </div>
+          )}
+
+          {reports.length > PAGE_SIZE && (
+            <div className="adx-pagination">
+              <span>
+                Halaman <strong>{safePage}</strong> dari <strong>{totalPages}</strong> ({reports.length} pengajuan)
+              </span>
+              <div className="adx-pagination__controls">
+                <button
+                  type="button"
+                  className="adx-btn adx-btn--xs"
+                  disabled={safePage <= 1}
+                  onClick={() => setPage((p) => Math.max(1, p - 1))}
+                >
+                  Sebelumnya
+                </button>
+                <button
+                  type="button"
+                  className="adx-btn adx-btn--xs"
+                  disabled={safePage >= totalPages}
+                  onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+                >
+                  Berikutnya
+                </button>
+              </div>
             </div>
           )}
         </div>
