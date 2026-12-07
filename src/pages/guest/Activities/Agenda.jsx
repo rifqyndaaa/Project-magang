@@ -1,9 +1,9 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { NavLink } from 'react-router-dom';
 import Breadcrumbs from '../../../components/Breadcrumbs';
 import Icon from '../../../components/Icon';
 import PageHeader from '../../../components/PageHeader';
-import { AGENDA_DATA } from '../../../data/activitiesData';
+import { fetchAgendasFromDb, getLocalAgendas } from '../../../services/activitiesService';
 import './Activities.css';
 
 const STATUS_FILTERS = [
@@ -15,10 +15,21 @@ const STATUS_FILTERS = [
 
 export default function Agenda() {
   const [selectedStatus, setSelectedStatus] = useState('all');
+  const [agendas, setAgendas] = useState(() => getLocalAgendas());
+
+  useEffect(() => {
+    let active = true;
+    fetchAgendasFromDb().then(({ rows }) => {
+      if (active && Array.isArray(rows) && rows.length > 0) {
+        setAgendas(rows);
+      }
+    });
+    return () => { active = false; };
+  }, []);
 
   const filteredAgenda = selectedStatus === 'all'
-    ? AGENDA_DATA
-    : AGENDA_DATA.filter((a) => a.status === selectedStatus);
+    ? agendas
+    : agendas.filter((a) => a.status === selectedStatus);
 
   return (
     <div className="act-page">

@@ -1,14 +1,14 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { NavLink } from 'react-router-dom';
 import Breadcrumbs from '../../../components/Breadcrumbs';
 import Icon from '../../../components/Icon';
 import PageHeader from '../../../components/PageHeader';
 import {
-  PROGRAM_KERJA_DATA,
   PROGRAM_UNGGULAN,
   RENCANA_TAHUNAN,
   TARGET_KPI
 } from '../../../data/activitiesData';
+import { fetchProgramsFromDb, getLocalPrograms } from '../../../services/activitiesService';
 import './Activities.css';
 
 const DIVISI_FILTERS = [
@@ -22,10 +22,21 @@ const DIVISI_FILTERS = [
 
 export default function ProgramKerja() {
   const [selectedDivisi, setSelectedDivisi] = useState('all');
+  const [programs, setPrograms] = useState(() => getLocalPrograms());
+
+  useEffect(() => {
+    let active = true;
+    fetchProgramsFromDb().then(({ rows }) => {
+      if (active && Array.isArray(rows) && rows.length > 0) {
+        setPrograms(rows);
+      }
+    });
+    return () => { active = false; };
+  }, []);
 
   const filteredPrograms = selectedDivisi === 'all'
-    ? PROGRAM_KERJA_DATA
-    : PROGRAM_KERJA_DATA.filter((p) => p.divisiKode === selectedDivisi);
+    ? programs
+    : programs.filter((p) => p.divisiKode === selectedDivisi);
 
   return (
     <div className="act-page">

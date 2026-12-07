@@ -3,11 +3,22 @@ import { NavLink } from 'react-router-dom';
 import Breadcrumbs from '../../../components/Breadcrumbs';
 import Icon from '../../../components/Icon';
 import PageHeader from '../../../components/PageHeader';
-import { GALERI_DATA } from '../../../data/activitiesData';
+import { fetchGalleryFromDb, getLocalGallery } from '../../../services/activitiesService';
 import './Activities.css';
 
 export default function GaleriFoto() {
   const [selectedPhoto, setSelectedPhoto] = useState(null);
+  const [gallery, setGallery] = useState(() => getLocalGallery());
+
+  useEffect(() => {
+    let active = true;
+    fetchGalleryFromDb().then(({ rows }) => {
+      if (active && Array.isArray(rows) && rows.length > 0) {
+        setGallery(rows);
+      }
+    });
+    return () => { active = false; };
+  }, []);
 
   // Tutup lightbox dengan tombol Escape
   useEffect(() => {
@@ -75,9 +86,9 @@ export default function GaleriFoto() {
         </nav>
 
         {/* Grid Galeri Foto */}
-        {GALERI_DATA.length > 0 ? (
+        {gallery.length > 0 ? (
           <div className="act-gallery-grid">
-            {GALERI_DATA.map((item) => (
+            {gallery.map((item) => (
               <div
                 key={item.id}
                 className="act-gallery-card"
